@@ -157,7 +157,7 @@ export function attachSystemAutocomplete(inputEl, listEl, options = {}) {
 	});
 
 	function closeDropdown() {
-		listEl.innerHTML = "";
+		listEl.replaceChildren();
 		listEl.classList.add("hidden");
 		inputEl.setAttribute("aria-expanded", "false");
 		inputEl.removeAttribute("aria-activedescendant");
@@ -210,8 +210,7 @@ export function attachSystemAutocomplete(inputEl, listEl, options = {}) {
 			return;
 		}
 
-		listEl.innerHTML = "";
-		currentMatches.forEach((name, idx) => {
+		const items = currentMatches.map((name, idx) => {
 			const li = document.createElement("li");
 			li.id = `${inputEl.id}-opt-${idx}`;
 			li.className = "system-option";
@@ -224,8 +223,9 @@ export function attachSystemAutocomplete(inputEl, listEl, options = {}) {
 				selectOption(name);
 			});
 
-			listEl.appendChild(li);
+			return li;
 		});
+		listEl.replaceChildren(...items);
 
 		listEl.classList.remove("hidden");
 		inputEl.setAttribute("aria-expanded", "true");
@@ -242,6 +242,9 @@ export function attachSystemAutocomplete(inputEl, listEl, options = {}) {
 
 	inputEl.addEventListener("keydown", (e) => {
 		if (listEl.classList.contains("hidden") || currentMatches.length === 0) {
+			return;
+		}
+		if (e.isComposing || e.keyCode === 229) {
 			return;
 		}
 

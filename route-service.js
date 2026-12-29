@@ -148,12 +148,9 @@ export class RouteNotFoundError extends Error {
 
 export class RouteUnavailableError extends Error {
 	constructor(message = "Route lookup unavailable — manual entry enabled", originalError = null) {
-		super(message);
+		super(message, originalError ? { cause: originalError } : undefined);
 		this.name = "RouteUnavailableError";
 		this.code = "UNAVAILABLE";
-		if (originalError) {
-			this.cause = originalError;
-		}
 	}
 }
 

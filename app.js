@@ -468,7 +468,12 @@ function updateAll() {
 
 function renderRouteLoadingStatus(statusEl, message) {
 	statusEl.classList.add("loading");
-	statusEl.innerHTML = `<span class="route-spinner" aria-hidden="true"></span><span>${message}</span>`;
+	const spinner = document.createElement("span");
+	spinner.className = "route-spinner";
+	spinner.setAttribute("aria-hidden", "true");
+	const label = document.createElement("span");
+	label.textContent = message;
+	statusEl.replaceChildren(spinner, label);
 }
 
 function setRouteStatus(type, message) {
@@ -819,7 +824,7 @@ for (const input of [originInput, destinationInput]) {
 	input.addEventListener("input", handleSystemInputChange);
 	input.addEventListener("change", () => checkAndTriggerRouteLookup());
 	input.addEventListener("keydown", (e) => {
-		if (e.key === "Enter") {
+		if (e.key === "Enter" && !e.isComposing && e.keyCode !== 229) {
 			checkAndTriggerRouteLookup();
 		}
 	});

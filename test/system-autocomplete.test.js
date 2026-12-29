@@ -159,6 +159,9 @@ class MockElement {
 	appendChild(child) {
 		this.children.push(child);
 	}
+	replaceChildren(...nodes) {
+		this.children = [...nodes];
+	}
 	querySelectorAll(selector) {
 		if (selector === ".system-option") {
 			return this.children.filter((c) => c.classes.has("system-option"));
@@ -359,6 +362,47 @@ test("attachSystemAutocomplete: pressing Enter with partial match dismisses drop
 		assert.equal(selectedSystem, null);
 		assert.equal(listEl.classList.contains("hidden"), true);
 		assert.equal(inputEl.getAttribute("aria-expanded"), "false");
+	});
+});
+
+test("attachSystemAutocomplete: ignores Enter keydown during IME composition", async () => {
+	await withMockDocument(async () => {
+		const inputEl = new MockElement("input", "test-ime");
+		const listEl = new MockElement("ul", "test-ime-list");
+		listEl.classList.add("hidden");
+
+		let selectedSystem = null;
+		attachSystemAutocomplete(inputEl, listEl, {
+			loadData: async () => SAMPLE_SYSTEMS,
+			onSelect: (name) => {
+				selectedSystem = name;
+			},
+		});
+
+		inputEl.value = "Jita";
+		inputEl.dispatchEvent(new Event("input"));
+		await new Promise((r) => setTimeout(r, 10));
+
+		assert.equal(listEl.classList.contains("hidden"), false);
+
+		inputEl.dispatchEvent({
+			type: "keydown",
+			key: "Enter",
+			isComposing: true,
+			preventDefault: () => {},
+		});
+		inputEl.dispatchEvent({
+			type: "keydown",
+			key: "Enter",
+			isComposing: false,
+			keyCode: 229,
+			preventDefault: () => {},
+		});
+		await new Promise((r) => setTimeout(r, 10));
+
+		assert.equal(selectedSystem, null);
+		assert.equal(listEl.classList.contains("hidden"), false);
+		assert.equal(inputEl.getAttribute("aria-expanded"), "true");
 	});
 });
 
