@@ -1,9 +1,13 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <meta
+      name="robots"
+      content="index, follow, max-snippet:-1, max-image-preview:large"
+    />
     <title>EVE Online Courier Calculator — Vagrant Logistics | Domain, Providence &amp; Catch</title>
     <link
       rel="icon"
@@ -28,7 +32,7 @@
     <link rel="stylesheet" href="style.css" />
     <meta
       name="description"
-      content="Instant courier reward calculator for EVE Online haulers. Accurate rates for Freighter, DST, Blockade Runner, and Jump Freighter across Domain, Providence, and Catch."
+      content="Calculate instant EVE Online courier quotes for Freighter, DST, Blockade Runner, and Jump Freighter routes across Domain, Providence, Catch, and trade hubs."
     />
     <meta
       property="og:title"
@@ -76,9 +80,21 @@
         "@graph": [
           {
             "@type": "Organization",
+            "@id": "https://vglgi.backb0ne.cloud/#organization",
             "name": "Vagrant Logistics",
-            "url": "https://vglgi.backb0ne.cloud",
-            "logo": "https://images.evetech.net/corporations/98403600/logo",
+            "url": "https://vglgi.backb0ne.cloud/",
+            "logo": {
+              "@type": "ImageObject",
+              "url": "https://images.evetech.net/corporations/98403600/logo",
+              "width": 128,
+              "height": 128
+            },
+            "contactPoint": {
+              "@type": "ContactPoint",
+              "contactType": "customer service",
+              "name": "Risako Hirano",
+              "description": "In-game EVE Online contact for manual high-collateral courier quotes"
+            },
             "sameAs": [
               "https://evemaps.dotlan.net/corp/Vagrant_Logistics",
               "https://zkillboard.com/corporation/98403600/",
@@ -95,14 +111,42 @@
             }
           },
           {
-            "@type": "WebApplication",
+            "@type": "WebSite",
+            "@id": "https://vglgi.backb0ne.cloud/#website",
             "name": "Vagrant Logistics Courier Calculator",
-            "url": "https://vglgi.backb0ne.cloud",
+            "url": "https://vglgi.backb0ne.cloud/",
+            "inLanguage": "en-GB",
+            "publisher": {
+              "@id": "https://vglgi.backb0ne.cloud/#organization"
+            }
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://vglgi.backb0ne.cloud/#webapp",
+            "name": "Vagrant Logistics Courier Calculator",
+            "url": "https://vglgi.backb0ne.cloud/",
+            "inLanguage": "en-GB",
+            "isPartOf": {
+              "@id": "https://vglgi.backb0ne.cloud/#website"
+            },
+            "author": {
+              "@id": "https://vglgi.backb0ne.cloud/#organization"
+            },
+            "publisher": {
+              "@id": "https://vglgi.backb0ne.cloud/#organization"
+            },
             "applicationCategory": "UtilityApplication",
             "operatingSystem": "Web",
             "softwareVersion": "1.8.4",
-            "dateModified": "2026-09-27",
+            "dateModified": "2026-12-29",
             "browserRequirements": "Requires JavaScript. Requires HTML5.",
+            "featureList": [
+              "Instant EVE Online courier reward calculation in ISK",
+              "Automated solar system routing with mandatory choke-point avoidance",
+              "Optional Thera wormhole shortcut routing for Blockade Runners",
+              "Graduated collateral multipliers and dangerous-space risk surcharges",
+              "Shareable quote URLs and one-click in-game contract export"
+            ],
             "offers": {
               "@type": "Offer",
               "price": "0",
@@ -112,10 +156,10 @@
           },
           {
             "@type": "Service",
+            "@id": "https://vglgi.backb0ne.cloud/#service",
             "name": "EVE Online Courier and Hauling Service",
             "provider": {
-              "@type": "Organization",
-              "name": "Vagrant Logistics"
+              "@id": "https://vglgi.backb0ne.cloud/#organization"
             },
             "areaServed": [
               "Domain (EVE Online Region)",
@@ -132,6 +176,15 @@
           },
           {
             "@type": "FAQPage",
+            "@id": "https://vglgi.backb0ne.cloud/#faq",
+            "url": "https://vglgi.backb0ne.cloud/",
+            "inLanguage": "en-GB",
+            "isPartOf": {
+              "@id": "https://vglgi.backb0ne.cloud/#website"
+            },
+            "about": {
+              "@id": "https://vglgi.backb0ne.cloud/#service"
+            },
             "mainEntity": [
               {
                 "@type": "Question",
@@ -162,7 +215,7 @@
                 "name": "What are the collateral limits for courier contracts?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Standard subcapital collateral limit is 5 Billion ISK across all Blockade Runner, Deep Space Transport, and Freighter services. Jump Freighter contracts support up to 50 Billion ISK collateral. High-value contracts exceeding standard thresholds are routed to Risako Hirano for manual quote review."
+                  "text": "High-Sec Blockade Runner and Deep Space Transport contracts accept up to 10 Billion ISK collateral, while High-Sec Freighters and dangerous-space subcapitals cap at 5 Billion ISK, and Jump Freighters support up to 50 Billion ISK. Subcapital contracts above these limits route to Risako Hirano for manual quoting; Jump Freighter contracts above 50 Billion ISK require Executive Review."
                 }
               },
               {
@@ -186,7 +239,7 @@
                 "name": "How are courier contract rewards calculated?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Quotes combine a transparent base service fee, per-jump distance rates (differentiated by Highsec vs Dangerous space security status), and a graduated collateral risk surcharge for contracts exceeding 1 Billion ISK."
+                  "text": "High-Sec quotes multiply per-jump distance rates (subject to a 4.5M ISK BR/DST or 10M ISK Freighter minimum) by graduated collateral multipliers above 1.5 Billion ISK. Dangerous-space routes combine a hull base fee, per-jump or cyno distance fees, and percentage collateral surcharges above 1 Billion ISK for subcapitals or 2 Billion ISK for Jump Freighters."
                 }
               },
               {
@@ -501,7 +554,7 @@
           <details class="faq-item">
             <summary class="faq-question">What are the collateral limits for courier contracts?</summary>
             <div class="faq-answer">
-              <p>Standard subcapital collateral limit is 5 Billion ISK across all Blockade Runner, Deep Space Transport, and Freighter services. Jump Freighter contracts support up to 50 Billion ISK collateral. High-value contracts exceeding standard thresholds are routed to Risako Hirano for manual quote review.</p>
+              <p>High-Sec Blockade Runner and Deep Space Transport contracts accept up to <strong>10 Billion ISK</strong> collateral, while High-Sec Freighters and dangerous-space subcapitals cap at <strong>5 Billion ISK</strong>, and Jump Freighters support up to <strong>50 Billion ISK</strong>. Subcapital contracts above these limits route to <strong>Risako Hirano</strong> for manual quoting; Jump Freighter contracts above 50 Billion ISK require <strong>Executive Review</strong>.</p>
             </div>
           </details>
           <details class="faq-item">
@@ -519,7 +572,7 @@
           <details class="faq-item">
             <summary class="faq-question">How are courier contract rewards calculated?</summary>
             <div class="faq-answer">
-              <p>Quotes combine a transparent base service fee, per-jump distance rates (differentiated by Highsec vs Dangerous space security status), and a graduated collateral risk surcharge for contracts exceeding 1 Billion ISK.</p>
+              <p>High-Sec quotes multiply per-jump distance rates (subject to a 4.5M ISK BR/DST or 10M ISK Freighter minimum) by graduated collateral multipliers above 1.5 Billion ISK. Dangerous-space routes combine a hull base fee, per-jump or cyno distance fees, and percentage collateral surcharges above 1 Billion ISK for subcapitals or 2 Billion ISK for Jump Freighters.</p>
             </div>
           </details>
           <details class="faq-item">

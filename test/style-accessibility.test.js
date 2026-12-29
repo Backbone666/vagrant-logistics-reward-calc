@@ -207,9 +207,12 @@ test("seo-aeo: index.html defines valid JSON-LD schema with synchronized FAQPage
 	assert.ok(webAppEntity, "JSON-LD @graph must contain a WebApplication entity");
 	assert.equal(
 		webAppEntity.dateModified,
-		"2026-09-27",
+		"2026-12-29",
 		"dateModified must reflect current release date",
 	);
+
+	const webSiteEntity = schema["@graph"].find((item) => item["@type"] === "WebSite");
+	assert.ok(webSiteEntity, "JSON-LD @graph must contain a WebSite entity");
 
 	const serviceEntity = schema["@graph"].find((item) => item["@type"] === "Service");
 	assert.ok(serviceEntity, "JSON-LD @graph must contain a Service entity");
@@ -228,6 +231,37 @@ test("seo-aeo: index.html defines valid JSON-LD schema with synchronized FAQPage
 		orgEntity.parentOrganization?.url,
 		"parentOrganization must include official alliance URL",
 	);
+	assert.equal(
+		orgEntity.logo?.["@type"],
+		"ImageObject",
+		"Organization.logo must be a structured ImageObject",
+	);
+	assert.equal(
+		serviceEntity.provider?.["@id"],
+		orgEntity["@id"],
+		"Service.provider must link to Organization @id",
+	);
+	assert.equal(
+		webAppEntity.publisher?.["@id"],
+		orgEntity["@id"],
+		"WebApplication.publisher must link to Organization @id",
+	);
+	assert.equal(
+		webSiteEntity.publisher?.["@id"],
+		orgEntity["@id"],
+		"WebSite.publisher must link to Organization @id",
+	);
+
+	const collateralFaq = faqEntity.mainEntity.find(
+		(q) => q.name === "What are the collateral limits for courier contracts?",
+	);
+	assert.ok(collateralFaq, "FAQPage schema must include collateral limits");
+	for (const phrase of ["10 Billion ISK", "5 Billion ISK", "50 Billion ISK", "Executive Review"]) {
+		assert.ok(
+			collateralFaq.acceptedAnswer.text.includes(phrase),
+			`Collateral FAQ answer must include "${phrase}"`,
+		);
+	}
 
 	const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, "../package.json"), "utf-8"));
 	assert.match(
@@ -262,6 +296,46 @@ test("seo-aeo: visible FAQ questions match JSON-LD FAQPage question names", () =
 			visibleQuestions.includes(q.name),
 			`Visible FAQs must include JSON-LD question: "${q.name}"`,
 		);
+	}
+});
+
+test("seo-aeo: metadata, sitemap.xml, and robots.txt satisfy technical SEO invariants", () => {
+	assert.match(indexHtml, /<html\s+lang="en-GB">/, "html lang must match en-GB locale");
+	assert.match(
+		indexHtml,
+		/<meta\s+name="robots"\s+content="index, follow, max-snippet:-1, max-image-preview:large"\s*\/>/s,
+		"index.html must declare explicit robots meta directives",
+	);
+
+	const descMatch = indexHtml.match(/<meta\s+name="description"\s+content="([^"]+)"/s);
+	assert.ok(descMatch, "index.html must declare a meta description");
+	assert.ok(
+		descMatch[1].length >= 120 && descMatch[1].length <= 160,
+		`Meta description must be 120-160 chars (got ${descMatch[1].length})`,
+	);
+
+	const jsonLdMatch = indexHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/s);
+	const schema = JSON.parse(jsonLdMatch[1]);
+	const webAppEntity = schema["@graph"].find((item) => item["@type"] === "WebApplication");
+
+	const sitemapXml = fs.readFileSync(path.resolve(__dirname, "../sitemap.xml"), "utf-8");
+	const lastModMatch = sitemapXml.match(/<lastmod>([^<]+)<\/lastmod>/);
+	assert.equal(
+		lastModMatch?.[1],
+		webAppEntity.dateModified,
+		"sitemap.xml <lastmod> must match WebApplication.dateModified",
+	);
+
+	const robotsTxt = fs.readFileSync(path.resolve(__dirname, "../robots.txt"), "utf-8");
+	for (const directive of [
+		"User-agent: OAI-SearchBot",
+		"User-agent: Claude-SearchBot",
+		"User-agent: PerplexityBot",
+		"Disallow: /test/",
+		"Disallow: /scripts/",
+		"Sitemap: https://vglgi.backb0ne.cloud/sitemap.xml",
+	]) {
+		assert.ok(robotsTxt.includes(directive), `robots.txt must include "${directive}"`);
 	}
 });
 
