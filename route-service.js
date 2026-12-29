@@ -47,6 +47,7 @@ export const JUMP_FREIGHTER_MAX_VOLUME = 360000;
  *
  * @param {object} routeResult
  * @param {number|string} [volume]
+ * @param {object} [options]
  * @returns {{
  *   selectedRoute: object,
  *   routeUsed: "thera" | "direct",
@@ -81,7 +82,7 @@ export function selectRouteForVolume(routeResult, volume, options = {}) {
 	}
 
 	const parsedVolume =
-		typeof volume === "number" ? volume : parseFloat(String(volume || 0).replace(/,/g, "")) || 0;
+		typeof volume === "number" ? volume : parseFloat(String(volume || 0).replaceAll(",", "")) || 0;
 	// Blockade Runner requires positive cargo volume up to 12,500 m³
 	const isBlockadeRunner = parsedVolume > 0 && parsedVolume <= BLOCKADE_RUNNER_MAX_VOLUME;
 	const enableThera = Boolean(options.enableThera);
@@ -122,7 +123,6 @@ export const TRADE_HUB_IDS = Object.freeze({
 	perimeter: 30000144,
 });
 
-/** @internal Encapsulated high-risk choke point IDs */
 const AVOID_SYSTEM_IDS = Object.freeze({
 	zarzakh: 30100000,
 	ahbazon: 30005196,
@@ -133,15 +133,10 @@ const AVOID_SYSTEM_IDS = Object.freeze({
 	aunenen: 30001398,
 });
 
-/** @internal Encapsulated solar system ID lookup cache */
-const SYSTEM_ID_CACHE = new Map();
-
-for (const [name, id] of Object.entries(TRADE_HUB_IDS)) {
-	SYSTEM_ID_CACHE.set(name.toLowerCase(), id);
-}
-for (const [name, id] of Object.entries(AVOID_SYSTEM_IDS)) {
-	SYSTEM_ID_CACHE.set(name.toLowerCase(), id);
-}
+const SYSTEM_ID_CACHE = new Map([
+	...Object.entries(TRADE_HUB_IDS),
+	...Object.entries(AVOID_SYSTEM_IDS),
+]);
 
 export class RouteNotFoundError extends Error {
 	constructor(message = "No route found avoiding specified systems") {
@@ -162,6 +157,10 @@ export class RouteUnavailableError extends Error {
 	}
 }
 
+function isHighSecSystemNode(system) {
+	return Number(system?.security ?? 0) >= HIGH_SEC_SECURITY_THRESHOLD;
+}
+
 /**
  * Classify solar system jumps into High-Sec and Dangerous counts.
  * In New Eden, security >= 0.45 rounds to 0.5 (High-Sec).
@@ -171,10 +170,6 @@ export class RouteUnavailableError extends Error {
  * @param {Array<{ security?: number | string }>} routeSystems
  * @returns {{ highSecJumps: number, dangerousJumps: number }}
  */
-function isHighSecSystemNode(system) {
-	return Number(system?.security ?? 0) >= HIGH_SEC_SECURITY_THRESHOLD;
-}
-
 export function classifyJumps(routeSystems) {
 	if (!Array.isArray(routeSystems) || routeSystems.length <= 1) {
 		return { highSecJumps: 0, dangerousJumps: 0 };
@@ -194,14 +189,6 @@ export function classifyJumps(routeSystems) {
 	return { highSecJumps, dangerousJumps };
 }
 
-/**
- * Serialise route query parameters and build full URL.
- *
- * @param {string} origin
- * @param {string} destination
- * @param {object} [options]
- * @returns {string}
- */
 function normalizeAvoidList(avoid, origin, destination) {
 	const originClean = origin.trim().toLowerCase();
 	const destClean = destination.trim().toLowerCase();
@@ -225,6 +212,14 @@ export function resolveRoutePreference(options = {}) {
 	return options.pref || (options.safeRoute ? "safest" : "shortest");
 }
 
+/**
+ * Serialise route query parameters and build full URL.
+ *
+ * @param {string} origin
+ * @param {string} destination
+ * @param {object} [options]
+ * @returns {string}
+ */
 export function buildRouteUrl(origin, destination, options = {}) {
 	const baseUrl = options.baseUrl || EVE_ROUTE_BASE_URL;
 	const avoid = options.avoid ?? MANDATORY_AVOID_LIST;
@@ -254,17 +249,13 @@ function combineSignalsFallback(signals) {
 	const cleanups = [];
 	const cleanup = () => {
 		while (cleanups.length > 0) {
-			try {
-				cleanups.pop()();
-			} catch {
-				// ignore
-			}
+			cleanups.pop()();
 		}
 	};
 	for (const sig of signals) {
 		if (!sig) continue;
 		if (sig.aborted) {
-			controller.abort(sig.reason);
+			cleanup();
 			return { signal: sig, cleanup: () => {} };
 		}
 		const onAbort = () => {
@@ -282,6 +273,13 @@ function combineSignals(signals) {
 		return { signal: AbortSignal.any(signals), cleanup: () => {} };
 	}
 	return combineSignalsFallback(signals);
+}
+
+function combineWithTimeout(userSignal, timeoutMs) {
+	const timeoutSignal = AbortSignal.timeout(timeoutMs);
+	return userSignal
+		? combineSignals([userSignal, timeoutSignal])
+		: { signal: timeoutSignal, cleanup: () => {} };
 }
 
 let cachedHighSecSet = null;
@@ -556,30 +554,23 @@ export function createWrappedProxyResponse(contents, status) {
 
 async function unwrapProxyEnvelope(proxyResponse, gateway) {
 	if (!gateway.includes("/get?")) return proxyResponse;
+	let wrapper;
 	try {
 		const clone = typeof proxyResponse.clone === "function" ? proxyResponse.clone() : proxyResponse;
-		const wrapper = await clone.json();
-		if (wrapper && typeof wrapper === "object" && typeof wrapper.contents === "string") {
-			const status = wrapper.status?.http_code || 200;
-			if (status >= 200 && status < 300) {
-				return createWrappedProxyResponse(wrapper.contents, status);
-			}
-			throw new Error(`Wrapped upstream proxy returned HTTP ${status}`);
-		}
-	} catch (err) {
-		if (err.message?.startsWith("Wrapped upstream proxy")) throw err;
+		wrapper = await clone.json();
+	} catch {
+		return proxyResponse;
 	}
-	return proxyResponse;
+	if (!wrapper || typeof wrapper !== "object" || typeof wrapper.contents !== "string") {
+		return proxyResponse;
+	}
+	const status = wrapper.status?.http_code || 200;
+	if (status >= 200 && status < 300) {
+		return createWrappedProxyResponse(wrapper.contents, status);
+	}
+	throw new Error(`Wrapped upstream proxy returned HTTP ${status}`);
 }
 
-/**
- * Attempt to fetch a resource directly; if blocked by CORS (TypeError)
- * or network error, sequentially retry via the CORS edge gateway pool.
- *
- * @param {string} targetUrl
- * @param {object} [options]
- * @returns {Promise<Response>}
- */
 function resolveProxyGateways(options = {}) {
 	if (options.corsProxyGateways) {
 		return options.corsProxyGateways;
@@ -607,6 +598,14 @@ async function attemptDirectFetch(targetUrl, fetchFn, signal, proxyGateways) {
 	return null;
 }
 
+/**
+ * Attempt to fetch a resource directly; if blocked by CORS (TypeError)
+ * or network error, sequentially retry via the CORS edge gateway pool.
+ *
+ * @param {string} targetUrl
+ * @param {object} [options]
+ * @returns {Promise<Response>}
+ */
 export async function fetchWithCorsFallback(targetUrl, options = {}) {
 	const signal = options.signal;
 	const fetchFn = options.fetch || globalThis.fetch;
@@ -634,18 +633,12 @@ export async function fetchWithCorsFallback(targetUrl, options = {}) {
 		}
 
 		const proxiedUrl = buildProxiedUrl(gateway, targetUrl);
-		const perProxyTimeout = AbortSignal.timeout(proxyTimeoutMs);
-		const combined = combineSignals(signal ? [signal, perProxyTimeout] : [perProxyTimeout]);
+		const combined = combineWithTimeout(signal, proxyTimeoutMs);
 
 		try {
 			const proxyResponse = await fetchFn(proxiedUrl, { signal: combined.signal });
 			if (proxyResponse.ok) {
-				try {
-					return await unwrapProxyEnvelope(proxyResponse, gateway);
-				} catch (wrapErr) {
-					lastError = wrapErr;
-					continue;
-				}
+				return await unwrapProxyEnvelope(proxyResponse, gateway);
 			}
 			lastError = new Error(`Proxy ${gateway} returned HTTP ${proxyResponse.status}`);
 		} catch (proxyErr) {
@@ -680,10 +673,7 @@ async function executeEsiFallbackRoute(
 			throw options.signal.reason;
 		}
 		const esiTimeoutMs = options.esiTimeout ?? 6000;
-		const esiTimeoutSignal = AbortSignal.timeout(esiTimeoutMs);
-		const esiCombined = options.signal
-			? combineSignals([options.signal, esiTimeoutSignal])
-			: { signal: esiTimeoutSignal, cleanup: () => {} };
+		const esiCombined = combineWithTimeout(options.signal, esiTimeoutMs);
 
 		try {
 			return await fetchEsiRoute(origin, destination, {
@@ -705,21 +695,6 @@ async function executeEsiFallbackRoute(
 	}
 }
 
-/**
- * Fetch shortest path between origin and destination systems with multi-tier failover.
- *
- * @param {string} origin
- * @param {string} destination
- * @param {object} [options]
- * @returns {Promise<{
- *   summary: object,
- *   routes: object,
- *   systems: Array<object>,
- *   highSecJumps: number,
- *   dangerousJumps: number,
- *   totalJumps: number
- * }>}
- */
 function createTrivialZeroJumpRoute(origin, destination) {
 	const directInfo = {
 		name: "direct",
@@ -770,7 +745,7 @@ async function handleEveRouteResponseError(response, runEsiFallback) {
 		throw new RouteNotFoundError("No route found avoiding specified systems");
 	}
 
-	return await runEsiFallback(new Error(`HTTP ${response.status}: ${JSON.stringify(errBody)}`));
+	return runEsiFallback(new Error(`HTTP ${response.status}: ${JSON.stringify(errBody)}`));
 }
 
 function buildRoutePathInfo(systems) {
@@ -813,6 +788,21 @@ function assembleEveRouteResult(data, options = {}) {
 	};
 }
 
+/**
+ * Fetch shortest path between origin and destination systems with multi-tier failover.
+ *
+ * @param {string} origin
+ * @param {string} destination
+ * @param {object} [options]
+ * @returns {Promise<{
+ *   summary: object,
+ *   routes: object,
+ *   systems: Array<object>,
+ *   highSecJumps: number,
+ *   dangerousJumps: number,
+ *   totalJumps: number
+ * }>}
+ */
 export async function fetchEveRoute(origin, destination, options = {}) {
 	if (
 		typeof origin !== "string" ||
@@ -833,17 +823,7 @@ export async function fetchEveRoute(origin, destination, options = {}) {
 
 	const url = buildRouteUrl(trimmedOrigin, trimmedDestination, options);
 	const timeoutMs = options.timeout ?? DEFAULT_ROUTE_TIMEOUT_MS;
-	const timeoutSignal = AbortSignal.timeout(timeoutMs);
-
-	let signal;
-	let cleanup = () => {};
-	if (options.signal) {
-		const combined = combineSignals([options.signal, timeoutSignal]);
-		signal = combined.signal;
-		cleanup = combined.cleanup;
-	} else {
-		signal = timeoutSignal;
-	}
+	const { signal, cleanup } = combineWithTimeout(options.signal, timeoutMs);
 
 	const fetchFn = options.fetch || globalThis.fetch;
 	const primaryEngine = options.primaryEngine || (options.esiPrimary ? "esi" : "eve-route");

@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import path from "node:path";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import {
 	filterServicedSystems,
 	verifyServicedSystemsIntegrity,
@@ -170,13 +168,20 @@ class MockElement {
 	scrollIntoView() {}
 }
 
-test("attachSystemAutocomplete: clicking option closes dropdown without re-opening and triggers onSelect", async () => {
+async function withMockDocument(fn) {
 	const prevDoc = globalThis.document;
 	globalThis.document = {
 		createElement: (tag) => new MockElement(tag),
 	};
-
 	try {
+		await fn();
+	} finally {
+		globalThis.document = prevDoc;
+	}
+}
+
+test("attachSystemAutocomplete: clicking option closes dropdown without re-opening and triggers onSelect", async () => {
+	await withMockDocument(async () => {
 		const inputEl = new MockElement("input", "test-origin");
 		const listEl = new MockElement("ul", "test-origin-list");
 		listEl.classList.add("hidden");
@@ -220,18 +225,11 @@ test("attachSystemAutocomplete: clicking option closes dropdown without re-openi
 		assert.equal(listEl.classList.contains("hidden"), true);
 		assert.equal(inputEl.getAttribute("aria-expanded"), "false");
 		assert.equal(listEl.children.length, 0);
-	} finally {
-		globalThis.document = prevDoc;
-	}
+	});
 });
 
 test("attachSystemAutocomplete: keyboard ArrowDown and Enter selects option and keeps dropdown dismissed", async () => {
-	const prevDoc = globalThis.document;
-	globalThis.document = {
-		createElement: (tag) => new MockElement(tag),
-	};
-
-	try {
+	await withMockDocument(async () => {
 		const inputEl = new MockElement("input", "test-dest");
 		const listEl = new MockElement("ul", "test-dest-list");
 		listEl.classList.add("hidden");
@@ -281,18 +279,11 @@ test("attachSystemAutocomplete: keyboard ArrowDown and Enter selects option and 
 		assert.equal(selectedSystem, "Amarr");
 		assert.equal(listEl.classList.contains("hidden"), true);
 		assert.equal(inputEl.getAttribute("aria-expanded"), "false");
-	} finally {
-		globalThis.document = prevDoc;
-	}
+	});
 });
 
 test("attachSystemAutocomplete: pressing Enter with activeIndex === -1 selects exact match and dismisses dropdown", async () => {
-	const prevDoc = globalThis.document;
-	globalThis.document = {
-		createElement: (tag) => new MockElement(tag),
-	};
-
-	try {
+	await withMockDocument(async () => {
 		const inputEl = new MockElement("input", "test-exact");
 		const listEl = new MockElement("ul", "test-exact-list");
 		listEl.classList.add("hidden");
@@ -328,18 +319,11 @@ test("attachSystemAutocomplete: pressing Enter with activeIndex === -1 selects e
 		assert.equal(selectedSystem, "Jita");
 		assert.equal(listEl.classList.contains("hidden"), true);
 		assert.equal(inputEl.getAttribute("aria-expanded"), "false");
-	} finally {
-		globalThis.document = prevDoc;
-	}
+	});
 });
 
 test("attachSystemAutocomplete: pressing Enter with partial match dismisses dropdown without selection", async () => {
-	const prevDoc = globalThis.document;
-	globalThis.document = {
-		createElement: (tag) => new MockElement(tag),
-	};
-
-	try {
+	await withMockDocument(async () => {
 		const inputEl = new MockElement("input", "test-partial");
 		const listEl = new MockElement("ul", "test-partial-list");
 		listEl.classList.add("hidden");
@@ -375,9 +359,7 @@ test("attachSystemAutocomplete: pressing Enter with partial match dismisses drop
 		assert.equal(selectedSystem, null);
 		assert.equal(listEl.classList.contains("hidden"), true);
 		assert.equal(inputEl.getAttribute("aria-expanded"), "false");
-	} finally {
-		globalThis.document = prevDoc;
-	}
+	});
 });
 
 test("buildCanonicalSystemMap: builds lowercased-to-canonical mapping", () => {
@@ -487,10 +469,8 @@ test("verifyServicedSystemsIntegrity: validates anchor membership and size bound
 });
 
 test("dataset: data/systems.json restricts nullsec systems strictly to Providence and Catch", () => {
-	const __filename = fileURLToPath(import.meta.url);
-	const __dirname = path.dirname(__filename);
-	const systemsPath = path.resolve(__dirname, "..", "data", "systems.json");
-	const systems = JSON.parse(fs.readFileSync(systemsPath, "utf8"));
+	const systemsUrl = new URL("../data/systems.json", import.meta.url);
+	const systems = JSON.parse(fs.readFileSync(systemsUrl, "utf8"));
 
 	assert.ok(Array.isArray(systems));
 	assert.ok(

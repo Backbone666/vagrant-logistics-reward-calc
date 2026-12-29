@@ -13,7 +13,6 @@ const OUTPUT_FILE = path.join(ROOT_DIR, "data", "systems.json");
  */
 export const PROVIDENCE_REGION_ID = 10000047;
 export const CATCH_REGION_ID = 10000014;
-export const SERVICED_NULLSEC_REGIONS = Object.freeze([PROVIDENCE_REGION_ID, CATCH_REGION_ID]);
 
 const BATCH_CONCURRENCY = 60;
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

@@ -20,8 +20,9 @@ export async function fetchKspaceSystemIds({ includeZarzakh = false } = {}) {
 	const allIds = await res.json();
 	return allIds.filter(
 		(id) =>
-			(id >= KSPACE_MIN_SYSTEM_ID && id < KSPACE_MAX_SYSTEM_ID) ||
-			(includeZarzakh && id === ZARZAKH_SYSTEM_ID),
+			id >= KSPACE_MIN_SYSTEM_ID &&
+			id < KSPACE_MAX_SYSTEM_ID &&
+			(includeZarzakh || id !== ZARZAKH_SYSTEM_ID),
 	);
 }
 

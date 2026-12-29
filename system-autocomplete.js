@@ -47,13 +47,6 @@ export function findMatchingSystems(query, systems, limit = 8) {
 	return results;
 }
 
-/**
- * Check if a solar system name exists in the systems dataset (case-insensitive exact match).
- *
- * @param {string} name
- * @param {string[]} systems
- * @returns {boolean}
- */
 let cachedSystems = null;
 let cachedCanonicalMap = null;
 let systemsFetchPromise = null;
@@ -88,6 +81,13 @@ function isDefaultCachedSystem(clean) {
 	return Boolean(cachedCanonicalMap?.has(clean));
 }
 
+/**
+ * Check if a solar system name exists in the systems dataset (case-insensitive exact match).
+ *
+ * @param {string} name
+ * @param {string[]|Set<string>|Map<string, string>} [systems]
+ * @returns {boolean}
+ */
 export function isKnownSystem(name, systems) {
 	if (typeof name !== "string") return false;
 	const clean = name.trim().toLowerCase();
@@ -137,7 +137,7 @@ export function resolveSelectedSystemOnEnter(currentMatches, activeIndex, inputV
 }
 
 /**
- * Attach accessible autocomplete combobox behavior to an input.
+ * Attach accessible autocomplete combobox behaviour to an input.
  *
  * @param {HTMLInputElement} inputEl
  * @param {HTMLUListElement} listEl
@@ -152,7 +152,6 @@ export function attachSystemAutocomplete(inputEl, listEl, options = {}) {
 	let activeIndex = -1;
 	let currentMatches = [];
 
-	// Preload on focus
 	inputEl.addEventListener("focus", () => {
 		getData();
 	});
@@ -246,27 +245,36 @@ export function attachSystemAutocomplete(inputEl, listEl, options = {}) {
 			return;
 		}
 
-		if (e.key === "ArrowDown") {
-			e.preventDefault();
-			const next = activeIndex + 1 >= currentMatches.length ? 0 : activeIndex + 1;
-			highlightOption(next);
-		} else if (e.key === "ArrowUp") {
-			e.preventDefault();
-			const prev = activeIndex - 1 < 0 ? currentMatches.length - 1 : activeIndex - 1;
-			highlightOption(prev);
-		} else if (e.key === "Enter") {
-			const selection = resolveSelectedSystemOnEnter(currentMatches, activeIndex, inputEl.value);
-			if (selection) {
+		switch (e.key) {
+			case "ArrowDown": {
 				e.preventDefault();
-				selectOption(selection);
-			} else {
-				closeDropdown();
+				const next = activeIndex + 1 >= currentMatches.length ? 0 : activeIndex + 1;
+				highlightOption(next);
+				break;
 			}
-		} else if (e.key === "Escape") {
-			e.preventDefault();
-			closeDropdown();
-		} else if (e.key === "Tab") {
-			closeDropdown();
+			case "ArrowUp": {
+				e.preventDefault();
+				const prev = activeIndex - 1 < 0 ? currentMatches.length - 1 : activeIndex - 1;
+				highlightOption(prev);
+				break;
+			}
+			case "Enter": {
+				const selection = resolveSelectedSystemOnEnter(currentMatches, activeIndex, inputEl.value);
+				if (selection) {
+					e.preventDefault();
+					selectOption(selection);
+				} else {
+					closeDropdown();
+				}
+				break;
+			}
+			case "Escape":
+				e.preventDefault();
+				closeDropdown();
+				break;
+			case "Tab":
+				closeDropdown();
+				break;
 		}
 	});
 

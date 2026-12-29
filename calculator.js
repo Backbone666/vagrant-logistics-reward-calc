@@ -94,7 +94,7 @@ function createRewardResult({
 		surcharge,
 		serviceClass,
 		serviceName: hullClass || "Standard Sub-Capital",
-		distanceLabel: serviceClass?.includes("jump_freighter")
+		distanceLabel: serviceClass.includes("jump_freighter")
 			? "Distance Cyno Fee:"
 			: "Distance Jump Fee:",
 		finalTotal: Math.max(1_000_000, Math.ceil(total)),
@@ -102,7 +102,7 @@ function createRewardResult({
 }
 
 function resolveStargateCollateralFee(serviceClass, parsedCollateral, collateralRules) {
-	const rulesKey = serviceClass?.includes("blockade_runner") ? "blockade_runner" : "scouted_dst";
+	const rulesKey = serviceClass.includes("blockade_runner") ? "blockade_runner" : "scouted_dst";
 	const rules = collateralRules?.[rulesKey] || DEFAULT_COLLATERAL_RULES[rulesKey];
 	return calcCollateralSurcharge(parsedCollateral, rules);
 }
@@ -113,10 +113,9 @@ function calcStargateRouteReward({
 	parsedDangerousJumps,
 	parsedCollateral,
 	serviceClass,
-	maxCollateral,
 	collateralRules,
 }) {
-	const maxAllowed = service.max_collateral_isk || maxCollateral || 5_000_000_000;
+	const maxAllowed = service.max_collateral_isk || 5_000_000_000;
 	const isRedirect = parsedCollateral > maxAllowed;
 
 	const baseRate = service.base_rate_isk || 0;
@@ -208,11 +207,10 @@ function calcJumpFreighterReward({
 	serviceClass,
 	collateralRules,
 }) {
-	const jfService = service || {};
-	const baseFee = jfService.base_rate_isk || 0;
-	const distanceFee = parsedDangerousJumps * (jfService.cyno_jump_fee_isk || 0);
+	const baseFee = service.base_rate_isk || 0;
+	const distanceFee = parsedDangerousJumps * (service.cyno_jump_fee_isk || 0);
 	const { isRedirect, collateralFee } = resolveJumpFreighterCollateralParams(
-		jfService,
+		service,
 		parsedCollateral,
 		collateralRules,
 	);
@@ -226,7 +224,7 @@ function calcJumpFreighterReward({
 		distanceFee,
 		collateralFee,
 		serviceClass,
-		hullClass: jfService.hull_class,
+		hullClass: service.hull_class,
 	});
 }
 function createErrorResult(message) {
@@ -271,7 +269,6 @@ function dispatchServiceReward({
 				parsedDangerousJumps,
 				parsedCollateral,
 				serviceClass,
-				maxCollateral: 5_000_000_000,
 				collateralRules: config.dangerous_collateral_rules,
 			});
 		case "dangerous_space_services.scouted_dst_stargate":
@@ -281,7 +278,6 @@ function dispatchServiceReward({
 				parsedDangerousJumps,
 				parsedCollateral,
 				serviceClass,
-				maxCollateral: 5_000_000_000,
 				collateralRules: config.dangerous_collateral_rules,
 			});
 		case "dangerous_space_services.jump_freighter_standard":
@@ -333,7 +329,6 @@ export function calcRewardDetails(options, configOpt) {
 		return createErrorResult("Invalid volume, jumps, or collateral");
 	}
 
-	// 1. Service Classification
 	const routeSecurity = parsedDangerousJumps > 0 ? "dangerous" : "highsec";
 	const serviceClass = classifyService({
 		volume: parsedVolume,

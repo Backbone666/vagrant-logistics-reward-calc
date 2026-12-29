@@ -98,20 +98,6 @@ test("Test 8: Highsec Sub-Capital > 10B Collateral Redirect", () => {
 	assert.equal(result, "Risako Hirano");
 });
 
-test("Test 9: Jump Freighter Standard Calculation", () => {
-	const result = calcReward(
-		{
-			volume: "200,000",
-			highsecJumps: "0",
-			dangerousJumps: "10",
-			collateral: "2,000,000,000",
-		},
-		config,
-	);
-	// 160M Base + 400M Jump + 0 Collateral (<=2B) = 560M
-	assert.equal(result, 560_000_000);
-});
-
 test("Test 10: Highsec Freighter > 5B Collateral Redirect", () => {
 	const result = calcReward(
 		{
@@ -188,39 +174,7 @@ test("Test 12: Empty config fallback branches", () => {
 	assert.equal(lsStargateBrNoBracket.baseFee, 0);
 });
 
-test("Test 13: Unknown serviceClass", () => {
-	// Only way to hit line 361 is if classifyService somehow returned something else.
-	// We can't actually do this without modifying calculator.js, but let's try with forceJF = false which is already done.
-});
-test("Test 14: Empty config fallback branches", () => {
-	const emptyConfig = {
-		highsec_services: {},
-		dangerous_space_services: {},
-	};
-
-	// Trigger hsBrDst fallback
-	const hsBrDst = calcRewardDetails({ volume: 100, highsecJumps: 1, collateral: 0 }, emptyConfig);
-	assert.equal(hsBrDst.baseFee, 0);
-
-	// Trigger freighter fallback
-	const hsFreighter = calcRewardDetails(
-		{ volume: 500000, highsecJumps: 1, collateral: 0 },
-		emptyConfig,
-	);
-	assert.equal(hsFreighter.baseFee, 0);
-
-	// Trigger stargate fallback
-	const lsStargateBr = calcRewardDetails(
-		{ volume: 100, dangerousJumps: 1, collateral: 0 },
-		emptyConfig,
-	);
-	assert.equal(lsStargateBr.baseFee, 0);
-
-	// Trigger JF fallback
-	const jf = calcRewardDetails({ volume: 200000, dangerousJumps: 1, collateral: 0 }, emptyConfig);
-	assert.equal(jf.baseFee, 0);
-});
-test("Test 15: Various edge cases for 100% coverage", () => {
+test("calcRewardDetails: handles missing options, empty config overflows, and partial brackets", () => {
 	// Empty options
 	const emptyOpts = calcRewardDetails(undefined, config);
 	assert.equal(emptyOpts.error, true);
@@ -505,7 +459,7 @@ test("Sub-unit: Pricing Modifiers (Minimum Fees & Surcharges)", () => {
 	assert.equal(jfCollateralSurcharge, jfBase + 16000000);
 });
 
-test("Test 10: Negative jumps return error", () => {
+test("calcReward: negative jumps return error", () => {
 	const result = calcReward(
 		{
 			volume: "50,000",
@@ -518,7 +472,7 @@ test("Test 10: Negative jumps return error", () => {
 	assert.equal(result, 0);
 });
 
-test("Test 11: Negative volume returns error", () => {
+test("calcReward: negative volume returns error", () => {
 	const result = calcReward(
 		{
 			volume: "-100",
@@ -531,7 +485,7 @@ test("Test 11: Negative volume returns error", () => {
 	assert.equal(result, 0);
 });
 
-test("Test 12: Zero jumps return error", () => {
+test("calcReward: zero jumps return error", () => {
 	const result = calcReward(
 		{
 			volume: "10,000",
@@ -544,7 +498,7 @@ test("Test 12: Zero jumps return error", () => {
 	assert.equal(result, 0);
 });
 
-test("Test 13: Exact maximum freighter collateral (5B) does not redirect", () => {
+test("calcReward: exact maximum freighter collateral (5B) does not redirect", () => {
 	const result = calcReward(
 		{
 			volume: "500,000",
@@ -560,7 +514,7 @@ test("Test 13: Exact maximum freighter collateral (5B) does not redirect", () =>
 	assert.equal(result, 61_250_000);
 });
 
-test("Test 14: Over maximum freighter collateral (>5B) redirects to Risako Hirano", () => {
+test("calcReward: over maximum freighter collateral (>5B) redirects to Risako Hirano", () => {
 	const result = calcReward(
 		{
 			volume: "500,000",
@@ -573,7 +527,7 @@ test("Test 14: Over maximum freighter collateral (>5B) redirects to Risako Hiran
 	assert.equal(result, "Risako Hirano");
 });
 
-test("Test 15: Over maximum JF collateral (>50B) redirects to Executive Review", () => {
+test("calcReward: over maximum JF collateral (>50B) redirects to Executive Review", () => {
 	const result = calcReward(
 		{
 			volume: "200,000",
@@ -586,7 +540,7 @@ test("Test 15: Over maximum JF collateral (>50B) redirects to Executive Review",
 	assert.equal(result, "Executive Review");
 });
 
-test("Test 16: Scouted DST accepts up to 5B collateral with 0.5% surcharge", () => {
+test("calcReward: scouted DST accepts up to 5B collateral with 0.5% surcharge", () => {
 	const result = calcReward(
 		{
 			volume: "50,000",
@@ -600,7 +554,7 @@ test("Test 16: Scouted DST accepts up to 5B collateral with 0.5% surcharge", () 
 	assert.equal(result, 90_000_000);
 });
 
-test("Test 17: Jump Freighter Multi-Tier Collateral Brackets (Free <=2B, 0.4% 2B-10B, 0.6% 10B-50B)", () => {
+test("calcReward: jump freighter multi-tier collateral brackets", () => {
 	// 1 cyno hop = 160M + 40M = 200M base
 	// Tier 1: <= 2B collateral -> 0 surcharge
 	const jfTier1 = calcReward(
@@ -760,9 +714,10 @@ test("calcRewardDetails: handles empty or non-array collateral rules gracefully"
 test("calcRewardDetails: collateral surcharge handles custom rules and empty brackets", () => {
 	const result = calcRewardDetails(
 		{ volume: 5000, collateral: 2_000_000_000, highsecJumps: 5 },
-		{ highsec_collateral_rules: [] },
+		{ highsec_services: { blockade_runner_dst: { collateral_brackets: [] } } },
 	);
-	assert.equal(result.collateralFee, 0, "Empty collateral rules must yield 0 collateral fee");
+	assert.equal(result.collateralFee, 0, "Empty collateral brackets must yield 0 collateral fee");
+	assert.equal(result.isRedirect, true, "Missing matching bracket must redirect");
 });
 
 test("calcRewardDetails: jump freighter respects custom service object configuration", () => {

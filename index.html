@@ -235,7 +235,7 @@
         <div class="grid">
           <section class="input-area" role="group" aria-labelledby="input-area-title">
             <h3 id="input-area-title" class="sr-only">Contract Details</h3>
-            
+
             <div class="input-group">
               <label for="collateral">Collateral (ISK)</label>
               <input
@@ -244,9 +244,6 @@
                 type="text"
                 inputmode="decimal"
                 placeholder="0"
-                min="0"
-                max="100000000000"
-                step="any"
                 class="to_format_number to_change"
                 autocomplete="off"
                 aria-describedby="collateral-hint"
@@ -332,7 +329,6 @@
               </button>
             </div>
 
-            <!-- Jumps grid: Hidden by default, only shown when manual entry is enabled -->
             <div class="jumps-grid hidden" id="jumps_grid">
               <div class="input-group">
                 <label for="highsec_jumps">Highsec Jumps</label>
@@ -342,9 +338,6 @@
                   type="text"
                   inputmode="numeric"
                   placeholder="0"
-                  min="0"
-                  max="100"
-                  step="1"
                   class="to_format_number to_change"
                   autocomplete="off"
                 />
@@ -357,9 +350,6 @@
                   type="text"
                   inputmode="numeric"
                   placeholder="0"
-                  min="0"
-                  max="100"
-                  step="1"
                   class="to_format_number to_change"
                   autocomplete="off"
                 />
@@ -374,9 +364,6 @@
                 type="text"
                 inputmode="decimal"
                 placeholder="0"
-                min="0"
-                max="1500000"
-                step="any"
                 class="to_format_number to_change"
                 autocomplete="off"
               />

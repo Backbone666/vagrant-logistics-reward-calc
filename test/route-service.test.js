@@ -1495,3 +1495,52 @@ test("partitionCachedSystemNames: partitions known cached names from unknown nam
 	assert.equal(resolved.get("Jita"), 30000142);
 	assert.deepEqual(unresolved, ["UnknownSystem"]);
 });
+
+test("fetchEveRoute: cleans up earlier signal listeners when a later signal is already aborted in fallback mode", async () => {
+	const originalAny = AbortSignal.any;
+	const originalTimeout = AbortSignal.timeout;
+	try {
+		AbortSignal.any = undefined;
+		const abortedTimeoutController = new AbortController();
+		abortedTimeoutController.abort(new DOMException("Timed out", "TimeoutError"));
+		AbortSignal.timeout = () => abortedTimeoutController.signal;
+
+		const controller = new AbortController();
+		let added = 0;
+		let removed = 0;
+		const origAdd = controller.signal.addEventListener;
+		const origRemove = controller.signal.removeEventListener;
+		controller.signal.addEventListener = function (...args) {
+			added++;
+			return origAdd.apply(this, args);
+		};
+		controller.signal.removeEventListener = function (...args) {
+			removed++;
+			return origRemove.apply(this, args);
+		};
+
+		const mockFetch = async (_url, { signal } = {}) => {
+			if (signal?.aborted) {
+				const err = new Error("Timed out");
+				err.name = "AbortError";
+				throw err;
+			}
+			throw new Error("Should have received aborted signal");
+		};
+
+		await assert.rejects(
+			() => fetchEveRoute("Jita", "Amarr", { signal: controller.signal, fetch: mockFetch }),
+			(err) => err instanceof RouteUnavailableError,
+		);
+
+		assert(added > 0, "Expected abort listener to be added to controller.signal");
+		assert.equal(
+			removed,
+			added,
+			"Expected abort listener on earlier signal to be removed when later signal is already aborted",
+		);
+	} finally {
+		AbortSignal.any = originalAny;
+		AbortSignal.timeout = originalTimeout;
+	}
+});

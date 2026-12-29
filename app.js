@@ -4,6 +4,7 @@ import {
 	BLOCKADE_RUNNER_MAX_VOLUME,
 	fetchEveRoute,
 	JUMP_FREIGHTER_MAX_VOLUME,
+	MAX_SYSTEM_NAME_LENGTH,
 	RouteNotFoundError,
 	resolveAvoidList,
 	selectRouteForVolume,
@@ -29,14 +30,12 @@ const originList = document.getElementById("origin_system_list");
 const destinationList = document.getElementById("destination_system_list");
 const routeStatus = document.getElementById("route-status");
 const routeJumpsSummary = document.getElementById("route-jumps-summary");
-const theraToggleBtn =
-	document.getElementById("thera_toggle") || document.getElementById("thera-badge");
+const theraToggleBtn = document.getElementById("thera_toggle");
 
 let isTheraToggleActive = false;
 
 function isBlockadeRunnerVolume(volStr) {
-	if (!volStr) return false;
-	const num = parseFloat(String(volStr).replace(/,/g, "")) || 0;
+	const num = parseNum(volStr);
 	return num > 0 && num <= BLOCKADE_RUNNER_MAX_VOLUME;
 }
 
@@ -163,7 +162,6 @@ const FALLBACK_CONFIG = {
 	},
 };
 
-// Fetch dynamic configuration
 async function loadConfig() {
 	try {
 		// Include cache-buster and no-cache header to bypass stale/broken browser or proxy caches
@@ -188,7 +186,6 @@ async function loadConfig() {
 	}
 }
 
-// Memoized number formatter
 const numberFormatter = new Intl.NumberFormat("en-US");
 
 function sanitizeNumericString(val, allowDecimal) {
@@ -228,6 +225,10 @@ export function buildUrlParamEntries(options) {
 }
 
 function syncUrlParams(options) {
+	if (syncUrlTimeout) {
+		clearTimeout(syncUrlTimeout);
+		syncUrlTimeout = null;
+	}
 	const url = new URL(window.location);
 	const params = buildUrlParamEntries(options);
 
@@ -258,8 +259,8 @@ function debouncedSyncUrlParams(options) {
 
 function updateRouteJumpsSummary(highSecJumps, dangerousJumps) {
 	if (!routeJumpsSummary) return;
-	const hs = parseNum(highSecJumps) || 0;
-	const dang = parseNum(dangerousJumps) || 0;
+	const hs = parseNum(highSecJumps);
+	const dang = parseNum(dangerousJumps);
 	const origin = originInput?.value?.trim() || "";
 	const dest = destinationInput?.value?.trim() || "";
 
@@ -310,10 +311,8 @@ function syncSafeRouteLock(volume) {
 	applySafeRouteLockState(safeRouteCheckbox, isOverJfVolume);
 }
 
-function shouldTriggerVolumeRouteLookup(wasDisabled, isDisabled) {
-	if (wasDisabled || !isDisabled) return false;
-	const hasEndpoints = Boolean(originInput?.value?.trim() && destinationInput?.value?.trim());
-	return hasEndpoints && typeof checkAndTriggerRouteLookup === "function";
+function shouldTriggerVolumeRouteLookup(wasDisabled, isDisabled, hasEndpoints) {
+	return !wasDisabled && isDisabled && hasEndpoints;
 }
 
 function handleVolumeChange(volumeValue) {
@@ -321,10 +320,10 @@ function handleVolumeChange(volumeValue) {
 	syncSafeRouteLock(volumeValue);
 	const isDisabled = Boolean(safeRouteCheckbox?.disabled);
 	const hasEndpoints = Boolean(originInput?.value?.trim() && destinationInput?.value?.trim());
-	const parsedVol = parseNum(volumeValue) || 0;
+	const parsedVol = parseNum(volumeValue);
 
 	if (
-		shouldTriggerVolumeRouteLookup(wasDisabled, isDisabled) ||
+		shouldTriggerVolumeRouteLookup(wasDisabled, isDisabled, hasEndpoints) ||
 		(!lastRouteResult && hasEndpoints && parsedVol > 0)
 	) {
 		checkAndTriggerRouteLookup();
@@ -344,8 +343,8 @@ function getFormInputs() {
 		safeRoute: safeRouteCheckbox ? safeRouteCheckbox.checked : false,
 		forceJF: forceJfCheckbox.checked,
 		thera: isTheraToggleActive,
-		origin: originInput?.value?.trim().slice(0, 50) || "",
-		destination: destinationInput?.value?.trim().slice(0, 50) || "",
+		origin: originInput?.value?.trim().slice(0, MAX_SYSTEM_NAME_LENGTH) || "",
+		destination: destinationInput?.value?.trim().slice(0, MAX_SYSTEM_NAME_LENGTH) || "",
 	};
 }
 
@@ -356,6 +355,10 @@ function syncPresets(volumeStr) {
 		btn.classList.toggle("active", isActive);
 		btn.setAttribute("aria-pressed", isActive ? "true" : "false");
 	});
+}
+
+function isKnownRedirectTarget(value) {
+	return value === "Risako Hirano" || value === "Executive Review";
 }
 
 function renderPlaceholderBreakdown(details) {
@@ -369,9 +372,7 @@ function renderPlaceholderBreakdown(details) {
 		bdDistanceLabel.textContent = "Distance Jump Fee:";
 	}
 
-	const isKnownRedirect =
-		details.isRedirect &&
-		(details.redirectTarget === "Risako Hirano" || details.redirectTarget === "Executive Review");
+	const isKnownRedirect = details.isRedirect && isKnownRedirectTarget(details.redirectTarget);
 
 	copyBtn.disabled = !isKnownRedirect;
 	copyQuoteBtn.disabled = !isKnownRedirect;
@@ -406,7 +407,7 @@ function renderReward(reward, rawJumps) {
 
 	if (typeof reward === "string") {
 		rewardOutput.textContent = reward;
-		if (reward !== "Risako Hirano" && reward !== "Executive Review") {
+		if (!isKnownRedirectTarget(reward)) {
 			rewardOutput.classList.add("small");
 		}
 		rewardIpjOutput.textContent = "Contact in game";
@@ -537,7 +538,6 @@ function updateTheraBadge(selection) {
 		theraToggleBtn.className = "btn-thera-toggle hidden";
 		theraToggleBtn.textContent = "";
 		theraToggleBtn.removeAttribute("title");
-		theraToggleBtn.removeAttribute("aria-label");
 		theraToggleBtn.setAttribute("aria-pressed", "false");
 		return;
 	}
@@ -618,7 +618,7 @@ function handleRouteLookupError(err, controller) {
 function getRouteInputContext() {
 	const origin = originInput?.value?.trim() || "";
 	const destination = destinationInput?.value?.trim() || "";
-	const parsedVolume = parseNum(volumeInput?.value) || 0;
+	const parsedVolume = parseNum(volumeInput?.value);
 	return { origin, destination, parsedVolume };
 }
 
@@ -655,7 +655,6 @@ function handleRouteInputChange() {
 				signal: controller.signal,
 				avoid,
 				safeRoute: isSafe,
-				pref: isSafe ? "safest" : "shortest",
 				volume: volumeInput?.value,
 				primaryEngine: routing?.primary_engine || "eve-route",
 				corsProxyGateway: routing?.cors_proxy_gateway,
@@ -759,7 +758,6 @@ function triggerCopyFeedback(btn, success, successText, duration = 2000) {
 	}, duration);
 }
 
-// Mini copy buttons
 miniCopyBtns.forEach((btn) => {
 	btn.addEventListener("click", async () => {
 		const val = btn.getAttribute("data-copy");
@@ -782,7 +780,6 @@ function formatInputWithCursorPreservation(input, isDecimalAllowed) {
 	}
 }
 
-// Live formatting as user types
 toFormatNumberInputs.forEach((input) => {
 	input.addEventListener("input", (e) => {
 		if (e.target === highsecJumpsInput || e.target === dangerousJumpsInput) {
@@ -816,19 +813,11 @@ function handleSystemInputChange(e) {
 	syncUrlParams(getFormInputs());
 }
 
-if (originInput) {
-	originInput.addEventListener("input", handleSystemInputChange);
-	originInput.addEventListener("change", () => checkAndTriggerRouteLookup());
-	originInput.addEventListener("keydown", (e) => {
-		if (e.key === "Enter") {
-			checkAndTriggerRouteLookup();
-		}
-	});
-}
-if (destinationInput) {
-	destinationInput.addEventListener("input", handleSystemInputChange);
-	destinationInput.addEventListener("change", () => checkAndTriggerRouteLookup());
-	destinationInput.addEventListener("keydown", (e) => {
+for (const input of [originInput, destinationInput]) {
+	if (!input) continue;
+	input.addEventListener("input", handleSystemInputChange);
+	input.addEventListener("change", () => checkAndTriggerRouteLookup());
+	input.addEventListener("keydown", (e) => {
 		if (e.key === "Enter") {
 			checkAndTriggerRouteLookup();
 		}
@@ -837,14 +826,8 @@ if (destinationInput) {
 
 presetBtns.forEach((btn) => {
 	btn.addEventListener("click", () => {
-		presetBtns.forEach((b) => {
-			b.classList.remove("active");
-			b.setAttribute("aria-pressed", "false");
-		});
-		btn.classList.add("active");
-		btn.setAttribute("aria-pressed", "true");
-
 		volumeInput.value = formatNumber(btn.getAttribute("data-val"));
+		syncPresets(volumeInput.value);
 		handleVolumeChange(volumeInput.value);
 	});
 });
@@ -866,22 +849,16 @@ if (theraToggleBtn) {
 }
 
 copyBtn.addEventListener("click", async () => {
-	let textToCopy = "";
+	const isRedirect = isKnownRedirectTarget(currentReward);
+	const textToCopy = isRedirect
+		? currentReward
+		: typeof currentReward === "number" && currentReward > 0
+			? String(currentReward)
+			: "";
+	if (!textToCopy) return;
 
-	if (currentReward === "Risako Hirano" || currentReward === "Executive Review") {
-		textToCopy = currentReward;
-	} else if (typeof currentReward === "number" && currentReward > 0) {
-		textToCopy = currentReward.toString();
-	}
-
-	if (textToCopy) {
-		const success = await copyTextToClipboard(textToCopy);
-		const label =
-			currentReward === "Risako Hirano" || currentReward === "Executive Review"
-				? "Name Copied!"
-				: "Reward Copied!";
-		triggerCopyFeedback(copyBtn, success, label);
-	}
+	const success = await copyTextToClipboard(textToCopy);
+	triggerCopyFeedback(copyBtn, success, isRedirect ? "Name Copied!" : "Reward Copied!");
 });
 
 function buildQuoteExportText({
@@ -933,10 +910,6 @@ copyQuoteBtn.addEventListener("click", async () => {
 	const details = lastDetails;
 	if (!details || details.error) return;
 
-	if (syncUrlTimeout) {
-		clearTimeout(syncUrlTimeout);
-		syncUrlTimeout = null;
-	}
 	syncUrlParams(getFormInputs());
 
 	const originVal = originInput?.value?.trim();
@@ -969,7 +942,7 @@ if (safeRouteCheckbox) {
 	safeRouteCheckbox.addEventListener("change", () => {
 		const origin = originInput?.value?.trim() || "";
 		const destination = destinationInput?.value?.trim() || "";
-		if (origin && destination && typeof checkAndTriggerRouteLookup === "function") {
+		if (origin && destination) {
 			checkAndTriggerRouteLookup();
 		}
 		updateAll();
@@ -987,9 +960,7 @@ function resetCalculatorFormState() {
 
 	if (safeRouteCheckbox) {
 		safeRouteCheckbox.checked = false;
-		safeRouteCheckbox.disabled = false;
-		safeRouteCheckbox.parentElement?.classList.remove("locked");
-		safeRouteCheckbox.removeAttribute("title");
+		applySafeRouteLockState(safeRouteCheckbox, false);
 	}
 	setManualJumpVisibility(false);
 }
@@ -1000,14 +971,9 @@ clearBtn.addEventListener("click", () => {
 	isTheraToggleActive = false;
 	resetCalculatorFormState();
 	updateAll();
-	if (syncUrlTimeout) {
-		clearTimeout(syncUrlTimeout);
-		syncUrlTimeout = null;
-	}
 	syncUrlParams(getFormInputs());
 });
 
-// Initialize inputs from URL params
 function clampInputVal(rawVal, min, max, allowDecimal = false) {
 	if (rawVal == null || rawVal === "") return "";
 	const num = parseNum(rawVal);
@@ -1046,10 +1012,10 @@ function initParamsFromUrl() {
 		isTheraToggleActive = urlParams.get("th") === "1";
 
 		if (urlParams.has("from") && originInput) {
-			originInput.value = urlParams.get("from").trim().slice(0, 50);
+			originInput.value = urlParams.get("from").trim().slice(0, MAX_SYSTEM_NAME_LENGTH);
 		}
 		if (urlParams.has("to") && destinationInput) {
-			destinationInput.value = urlParams.get("to").trim().slice(0, 50);
+			destinationInput.value = urlParams.get("to").trim().slice(0, MAX_SYSTEM_NAME_LENGTH);
 		}
 
 		if (highsecJumpsInput.value || dangerousJumpsInput.value) {
@@ -1060,17 +1026,15 @@ function initParamsFromUrl() {
 			urlParams.has("from") &&
 			urlParams.has("to") &&
 			!urlParams.has("hj") &&
-			!urlParams.has("dj") &&
-			typeof checkAndTriggerRouteLookup === "function"
+			!urlParams.has("dj")
 		) {
 			checkAndTriggerRouteLookup();
 		}
 	} catch (err) {
-		console.warn("Failed to parse URL query parameters defensively:", err);
+		console.warn("Failed to parse URL query parameters:", err);
 	}
 }
 
-// Attach autocomplete to origin and destination inputs
 if (originInput && originList) {
 	attachSystemAutocomplete(originInput, originList, {
 		onSelect: () => checkAndTriggerRouteLookup(),
@@ -1082,7 +1046,6 @@ if (destinationInput && destinationList) {
 	});
 }
 
-// Load config dynamically on startup
 initParamsFromUrl();
 syncUrlParams(getFormInputs());
 

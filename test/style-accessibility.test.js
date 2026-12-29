@@ -8,6 +8,8 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const styleCssPath = path.resolve(__dirname, "../style.css");
 const styleCss = fs.readFileSync(styleCssPath, "utf-8");
+const indexHtmlPath = path.resolve(__dirname, "../index.html");
+const indexHtml = fs.readFileSync(indexHtmlPath, "utf-8");
 
 test("typography: brand fonts Cinzel and EveSansNeue remain registered and assigned", () => {
 	assert.match(
@@ -22,6 +24,10 @@ test("typography: brand fonts Cinzel and EveSansNeue remain registered and assig
 	);
 });
 
+function isBelowFontFloor(val, unit, minRem, minPx) {
+	return (unit === "rem" && val < minRem) || (unit === "px" && val < minPx);
+}
+
 function findFontSizeViolations(cssText, minRem = 0.8125, minPx = 13) {
 	const fontSizeRegex = /font-size:\s*([0-9.]+)(rem|px)/g;
 	const violations = [];
@@ -30,7 +36,7 @@ function findFontSizeViolations(cssText, minRem = 0.8125, minPx = 13) {
 	while (match !== null) {
 		const val = Number.parseFloat(match[1]);
 		const unit = match[2];
-		if ((unit === "rem" && val < minRem) || (unit === "px" && val < minPx)) {
+		if (isBelowFontFloor(val, unit, minRem, minPx)) {
 			violations.push(`${match[0]} (< ${unit === "rem" ? `${minRem}rem` : `${minPx}px`})`);
 		}
 		match = fontSizeRegex.exec(cssText);
@@ -48,17 +54,13 @@ test("typography: minimum font size floor is at least 0.8125rem (13px)", () => {
 	);
 });
 
-function isClampBelowFloor(val, unit, minRem, minPx) {
-	return (unit === "rem" && val < minRem) || (unit === "px" && val < minPx);
-}
-
 function findClampViolations(cssText, minRem = 0.8125, minPx = 13) {
 	const clampMatches = cssText.match(/clamp\(\s*([0-9.]+)(rem|px)[^)]+\)/g) || [];
 	const violations = [];
 
 	for (const clamp of clampMatches) {
 		const match = clamp.match(/clamp\(\s*([0-9.]+)(rem|px)/);
-		if (match && isClampBelowFloor(Number.parseFloat(match[1]), match[2], minRem, minPx)) {
+		if (match && isBelowFontFloor(Number.parseFloat(match[1]), match[2], minRem, minPx)) {
 			violations.push(clamp);
 		}
 	}
@@ -121,15 +123,15 @@ test("a11y: skip-link provides visible keyboard focus without outline: none", ()
 });
 
 test("a11y: volume preset buttons define aria-pressed attribute and authentic icons", () => {
-	const html = fs.readFileSync(path.resolve(__dirname, "../index.html"), "utf-8");
-	const presetMatches = html.match(/class="preset-btn"[^>]*aria-pressed="false"/g) || [];
+	const presetMatches = indexHtml.match(/class="preset-btn"[^>]*aria-pressed="false"/g) || [];
 	assert.equal(
 		presetMatches.length,
 		3,
 		"All 3 preset buttons must declare initial aria-pressed='false'",
 	);
 	const iconMatches =
-		html.match(/<svg class="btn-icon\s+icon-(?:freighter|dst|br)"\s+aria-hidden="true"/g) || [];
+		indexHtml.match(/<svg class="btn-icon\s+icon-(?:freighter|dst|br)"\s+aria-hidden="true"/g) ||
+		[];
 	assert.equal(
 		iconMatches.length,
 		3,
@@ -138,19 +140,11 @@ test("a11y: volume preset buttons define aria-pressed attribute and authentic ic
 });
 
 test("a11y: #thera_toggle is a semantic button with accessible focus and target size", () => {
-	const indexHtmlPath = path.resolve(__dirname, "../index.html");
-	const indexHtml = fs.readFileSync(indexHtmlPath, "utf-8");
-
 	// 1. Semantic button in index.html
 	assert.match(
 		indexHtml,
 		/<button\b[^>]*\bid=["']thera_toggle["'][^>]*>/s,
 		"#thera_toggle must be a <button>",
-	);
-	assert.match(
-		indexHtml,
-		/<button\b[^>]*\bid=["']thera_toggle["'][^>]*>/s,
-		'#thera_toggle must declare type="button"',
 	);
 	assert.match(
 		indexHtml,
@@ -179,9 +173,6 @@ test("a11y: #thera_toggle is a semantic button with accessible focus and target 
 });
 
 test("seo-aeo: index.html defines valid JSON-LD schema with synchronized FAQPage", () => {
-	const indexHtmlPath = path.resolve(__dirname, "../index.html");
-	const indexHtml = fs.readFileSync(indexHtmlPath, "utf-8");
-
 	const jsonLdMatch = indexHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/s);
 	assert.ok(jsonLdMatch, "index.html must include a JSON-LD script tag");
 
@@ -257,9 +248,6 @@ test("seo-aeo: index.html defines valid JSON-LD schema with synchronized FAQPage
 });
 
 test("seo-aeo: visible FAQ questions match JSON-LD FAQPage question names", () => {
-	const indexHtmlPath = path.resolve(__dirname, "../index.html");
-	const indexHtml = fs.readFileSync(indexHtmlPath, "utf-8");
-
 	const jsonLdMatch = indexHtml.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/s);
 	const schema = JSON.parse(jsonLdMatch[1]);
 	const faqEntity = schema["@graph"].find((item) => item["@type"] === "FAQPage");
@@ -365,5 +353,24 @@ test("theming: input elements declare tinted placeholder and laser-etched focus 
 		styleCss,
 		/\.input-group:focus-within label\s*\{[^}]*text-shadow:[^}]*var\(--primary-gold-glow\)/s,
 		".input-group:focus-within label must declare subtle glow text-shadow",
+	);
+});
+
+test("theming: all css var() references resolve to defined custom properties", () => {
+	const cssWithoutComments = styleCss.replace(/\/\*[\s\S]*?\*\//g, "");
+	const defined = new Set(
+		[...cssWithoutComments.matchAll(/(?:^|[;{\s])(--[a-z0-9-]+)\s*:/gi)].map((m) => m[1]),
+	);
+	const undefinedRefs = [
+		...new Set(
+			[...cssWithoutComments.matchAll(/var\(\s*(--[a-z0-9-]+)/gi)]
+				.map((m) => m[1])
+				.filter((name) => !defined.has(name)),
+		),
+	];
+	assert.deepEqual(
+		undefinedRefs,
+		[],
+		`All var() references in style.css must resolve to defined custom properties. Undefined: ${undefinedRefs.join(", ")}`,
 	);
 });
