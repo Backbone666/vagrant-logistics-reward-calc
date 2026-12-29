@@ -610,6 +610,7 @@ function handleRouteLookupError(err, controller) {
 	}
 	lastRouteResult = null;
 	updateTheraBadge(null);
+	updateContractDurationRequirements(false);
 	const statusMessage = resolveRouteErrorMessage(err);
 	setRouteStatus("warning", statusMessage);
 	setManualJumpVisibility(true);

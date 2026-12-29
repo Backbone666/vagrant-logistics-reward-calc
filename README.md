@@ -11,17 +11,17 @@ Live deployment: [https://vglgi.backb0ne.cloud](https://vglgi.backb0ne.cloud)
 The calculator provides real-time quotation, route discovery, and security classification across all New Eden regions.
 
 ### A. Real-Time Multi-Tier Routing Pipeline
-- **Primary Engine**: Direct route resolution via official CCP Games ESI (`/latest/route/{origin}/{destination}/`) with native browser CORS. Stargate hops are classified synchronously in $O(1)$ time using an in-memory High-Sec system dataset (`data/highsec-systems.json`).
-- **Resilient Fallback**: Sequential failover to external route endpoints (`eve-route.vercel.app`) using a multi-gateway CORS proxy pool (`allorigins.win`, `codetabs.com`).
+- **Primary Engine**: Route discovery via the EVE Route API (`eve-route.vercel.app`) through a multi-gateway CORS proxy pool (`corsproxy-latest.onrender.com`, `reef-proxy.onrender.com`, `api.allorigins.win`).
+- **Resilient Fallback**: Direct route resolution via official CCP Games ESI (`/latest/route/{origin}/{destination}/`) with native browser CORS. Stargate hops are classified synchronously in $O(1)$ time using an in-memory High-Sec system dataset (`data/highsec-systems.json`).
 - **Volume Gating**: Stargate route planning is automatically gated on positive cargo volume entry. If volume is missing or non-positive, routing falls back to standard baseline stargates.
 
 ### B. Thera Wormhole Shortcut Routing
-- **Automatic Detection**: When calculating routes between distant trade hubs or remote regions, the route engine evaluates known wormhole connections traversing Thera.
+- **Opt-In Detection**: When calculating routes between distant trade hubs or remote regions, the route engine evaluates known wormhole connections traversing Thera. Shortcuts are disabled by default and offered via the interactive **Via Thera** toggle when a shorter route is available.
 - **Cargo-Bound Qualification**: Thera shortcuts are strictly restricted to Blockade Runner cargo hulls ($\le 12,500\text{ m}^3$). Bulk transports (> 12,500 m³) automatically route via direct stargates.
 - **Contract Policy Enforcement**: When a Thera shortcut is active, the contract requirements dynamically switch to **1 Day to Accept** and **1 Day to Complete** to ensure deliveries land before wormhole connections collapse.
 
 ### C. Safe Route & Choke Point Avoidance
-- **Safe Route Toggle**: Active by default. Automatically prioritizes High-Sec security corridors (`pref=safest` / `flag=secure`) while avoiding notorious chokepoints.
+- **Safe Route Toggle**: Disabled by default (**Shortest Route**). When enabled, prioritises High-Sec security corridors (`pref=safest` / `flag=secure`) while avoiding notorious choke points.
 - **Default Avoidance Blacklist**: Automatically avoids high-risk gate camps and hazard systems: `Zarzakh`, `Ahbazon`, `Rancer`, `Hagilur`, `Siseide`, `Tama`, and `Aunenen`.
 - **Dynamic Lock**: For super-heavy cargo (> 360,000 m³), the Safe Route toggle is automatically locked on to prevent catastrophic freighter routings through dangerous low-sec pockets.
 
@@ -29,10 +29,10 @@ The calculator provides real-time quotation, route discovery, and security class
 - **High-Sec BR / DST** ($\le 62,500\text{ m}^3$): $1,500,000\text{ ISK/jump}$, base minimum $4,500,000\text{ ISK}$.
 - **High-Sec Freighter** ($62,500\text{ m}^3 - 1,125,000\text{ m}^3$): $1,750,000\text{ ISK/jump}$, base minimum $10,000,000\text{ ISK}$.
 - **Dangerous Space (Low/Null/Pochven)**:
-  - *Blockade Runner*: $15,000,000\text{ ISK base} + 2,000,000\text{ ISK/jump} + \text{collateral surcharge}$.
-  - *Scouted DST*: $25,000,000\text{ ISK base} + 6,000,000\text{ ISK/jump} + \text{collateral surcharge}$.
-  - *Jump Freighter*: $150,000,000\text{ ISK base} + 35,000,000\text{ ISK/jump} + \text{collateral surcharge}$.
-- **High-Value Collateral**: Contracts exceeding 10 Billion ISK in High-Sec or 50 Billion ISK for Jump Freighters trigger an interactive redirect to corporate leadership (**Risako Hirano**) for tailored risk underwriting.
+  - *Blockade Runner*: $10,000,000\text{ ISK base} + 1,800,000\text{ ISK/dangerous jump} + 1,200,000\text{ ISK/high-sec jump} + \text{collateral surcharge}$.
+  - *Scouted DST*: $20,000,000\text{ ISK base} + 4,500,000\text{ ISK/dangerous jump} + 1,500,000\text{ ISK/high-sec jump} + \text{collateral surcharge}$.
+  - *Jump Freighter*: $160,000,000\text{ ISK base} + 40,000,000\text{ ISK/cyno jump} + \text{collateral surcharge}$.
+- **High-Value Collateral**: Contracts exceeding 10 Billion ISK for High-Sec BR/DST, or 5 Billion ISK for High-Sec Freighter and dangerous-space BR/DST, redirect to **Risako Hirano** for manual quoting. Jump Freighter contracts exceeding 50 Billion ISK redirect to **Executive Review**.
 
 ---
 
@@ -55,10 +55,10 @@ The application is built on a **zero-framework, zero-runtime-dependency** paradi
                 │
        ┌────────┴───────────────────────┬───────────────────────┐
        ▼                                ▼                       ▼
- ┌───────────────┐              ┌───────────────┐       ┌───────────────┐
- │ calculator.js │              │route-service.js       │system-auto... │
- │ (Pricing Math)│              │ (Multi-Tier)  │       │ (Combobox UX) │
- └───────┬───────┘              └───────┬───────┘       └───────┬───────┘
+ ┌───────────────┐              ┌────────────────┐      ┌───────────────┐
+ │ calculator.js │              │route-service.js│      │system-auto... │
+ │ (Pricing Math)│              │  (Multi-Tier)  │      │ (Combobox UX) │
+ └───────┬───────┘              └───────┬────────┘      └───────┬───────┘
          │                              │                       │
   ┌──────┴──────────────┐       ┌───────┴───────┐       ┌───────┴───────┐
   │rate_card_config.json│       │ highsec.json  │       │ systems.json  │
@@ -70,8 +70,8 @@ The application is built on a **zero-framework, zero-runtime-dependency** paradi
 - **`index.html`**: Semantic document structure, W3C ARIA 1.2 combobox patterns for solar system search, tabular layout, visible AEO FAQ accordion, and Schema.org JSON-LD graph.
 - **`style.css`**: Design tokens, Amarr Imperial palette (Gold, Burgundy, Onyx), glassmorphism card surfaces, fluid typography (`Cinzel` headings, `EveSansNeue` body), tabular numeric figures (`tabular-nums`), and reduced-motion queries.
 - **`calculator.js`**: Pure mathematical calculation engine and contract tier classifier (`calcReward`, `calcRewardDetails`, `classifyService`, `parseNum`). Independent of the DOM.
-- **`app.js`**: Presentation controller, input event normalization, debounced route calculations, bidirectional URL state synchronization (`?from=&to=&v=&c=&sr=&th=`), and clipboard integrations.
-- **`route-service.js`**: Resilient multi-tier routing pipeline supporting direct CCP ESI queries, fallback proxy failover, avoidance sanitization, and Thera shortcut parsing.
+- **`app.js`**: Presentation controller, input event normalisation, debounced route calculations, bidirectional URL state synchronisation (`?from=&to=&v=&c=&sr=&th=`), and clipboard integrations.
+- **`route-service.js`**: Resilient multi-tier routing pipeline supporting EVE Route API proxy failover, direct CCP ESI fallback, avoidance sanitisation, and Thera shortcut parsing.
 - **`system-autocomplete.js`**: Zero-latency in-memory prefix and substring search across all New Eden solar systems with keyboard navigation (`ArrowUp`/`ArrowDown`/`Enter`/`Escape`).
 - **`config-storage.js`**: LocalStorage caching and cache invalidation wrapper for dynamic rate card configurations.
 - **`rate_card_config.json`**: Authoritative pricing configuration defining base rates, jump fees, collateral multipliers, and mandatory system avoidance lists.
@@ -154,5 +154,5 @@ npm run build:systems
 - **Automated Releases**: The repository uses `googleapis/release-please-action` on `gh-pages`.
   - All commits must follow the **Conventional Commits** specification (`feat:`, `fix:`, `perf:`, `chore:`, `ci:`).
   - Merging release pull requests automatically bumps `package.json`, updates `CHANGELOG.md`, and creates a GitHub Release tag.
-- **Lockfile Synchronization**: Any modification to `package.json` must be paired with `npm install --package-lock-only` to keep `package-lock.json` synchronized.
+- **Lockfile Synchronisation**: Any modification to `package.json` must be paired with `npm install --package-lock-only` to keep `package-lock.json` synchronised.
 - **Invariant Protection**: Root assets (`CNAME`, `robots.txt`, `sitemap.xml`) are protected invariants and must never be deleted or truncated.

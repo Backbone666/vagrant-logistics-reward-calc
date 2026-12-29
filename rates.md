@@ -44,8 +44,6 @@ $$\text{Reward} = \max\left(10,000,000,\, \text{Jumps} \times 1,750,000 \times \
 
 Activated when a route traverses one or more dangerous systems ($\text{security} < 0.45$) or when "Force Jump Freighter" is toggled.
 
-Activated when a route traverses one or more dangerous systems ($\text{security} < 0.45$) or when "Force Jump Freighter" is toggled.
-
 ### Collateral Risk Premiums (Dangerous Routes)
 - **Blockade Runner**:
   - $\le 1.0\text{ Billion ISK}$: $0\text{ ISK}$ ($0\%$)
@@ -115,7 +113,7 @@ By corporate directive, all automated routing calculations enforce avoidance of 
 - `Aunenen`
 
 ### Thera Wormhole Routing (Blockade Runners)
-- **Blockade Runners ($\le 12,500\text{ m}^3$)**: May utilize active Thera wormhole shortcuts when fewer total jumps exist than stargate direct paths.
+- **Blockade Runners ($\le 12,500\text{ m}^3$)**: May utilise active Thera wormhole shortcuts when fewer total jumps exist than stargate direct paths.
 - **Bulk & Heavy Transport ($> 12,500\text{ m}^3$)**: Deep Space Transports, Freighters, and Jump Freighters strictly adhere to permanent stargates (`routes.direct`) due to mass limits, wormhole collapse hazards, and cyno mechanics.
 
 ---

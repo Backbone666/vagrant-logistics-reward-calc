@@ -282,6 +282,10 @@ function combineWithTimeout(userSignal, timeoutMs) {
 		: { signal: timeoutSignal, cleanup: () => {} };
 }
 
+function isCallerAbort(err, signal) {
+	return err?.name === "AbortError" && Boolean(signal?.aborted);
+}
+
 let cachedHighSecSet = null;
 let highSecFetchPromise = null;
 
@@ -372,7 +376,7 @@ export async function resolveSystemIdsBatch(systemNames, options = {}) {
 
 		if (!res.ok) {
 			throw new RouteUnavailableError(
-				"Route lookup unavailable — manual entry enabled",
+				undefined,
 				new Error(`ESI Universe IDs returned HTTP ${res.status}`),
 			);
 		}
@@ -468,17 +472,14 @@ export async function fetchEsiRoute(origin, destination, options = {}) {
 	const res = await fetchFn(esiUrl, { signal });
 	if (!res.ok) {
 		if (res.status === 404) {
-			throw new RouteNotFoundError("No route found avoiding specified systems");
+			throw new RouteNotFoundError();
 		}
-		throw new RouteUnavailableError(
-			"Route lookup unavailable — manual entry enabled",
-			new Error(`ESI route returned HTTP ${res.status}`),
-		);
+		throw new RouteUnavailableError(undefined, new Error(`ESI route returned HTTP ${res.status}`));
 	}
 
 	const routeIds = await res.json();
 	if (!Array.isArray(routeIds) || routeIds.length === 0) {
-		throw new RouteNotFoundError("No route found avoiding specified systems");
+		throw new RouteNotFoundError();
 	}
 
 	const highSecSet =
@@ -591,7 +592,7 @@ async function attemptDirectFetch(targetUrl, fetchFn, signal, proxyGateways) {
 			return response;
 		}
 	} catch (err) {
-		if (err.name === "AbortError" && signal?.aborted) {
+		if (isCallerAbort(err, signal)) {
 			throw err;
 		}
 	}
@@ -620,7 +621,7 @@ export async function fetchWithCorsFallback(targetUrl, options = {}) {
 	}
 
 	if (proxyGateways.length === 0) {
-		throw new RouteUnavailableError("Route lookup unavailable — manual entry enabled");
+		throw new RouteUnavailableError();
 	}
 
 	let lastError = null;
@@ -642,7 +643,7 @@ export async function fetchWithCorsFallback(targetUrl, options = {}) {
 			}
 			lastError = new Error(`Proxy ${gateway} returned HTTP ${proxyResponse.status}`);
 		} catch (proxyErr) {
-			if (proxyErr.name === "AbortError" && signal?.aborted) {
+			if (isCallerAbort(proxyErr, signal)) {
 				throw proxyErr;
 			}
 			lastError = proxyErr;
@@ -651,7 +652,7 @@ export async function fetchWithCorsFallback(targetUrl, options = {}) {
 		}
 	}
 
-	throw new RouteUnavailableError("Route lookup unavailable — manual entry enabled", lastError);
+	throw new RouteUnavailableError(undefined, lastError);
 }
 
 async function executeEsiFallbackRoute(
@@ -666,32 +667,27 @@ async function executeEsiFallbackRoute(
 		if (lastErr instanceof RouteUnavailableError || lastErr instanceof RouteNotFoundError) {
 			throw lastErr;
 		}
-		throw new RouteUnavailableError("Route lookup unavailable — manual entry enabled", lastErr);
+		throw new RouteUnavailableError(undefined, lastErr);
 	}
-	try {
-		if (options.signal?.aborted) {
-			throw options.signal.reason;
-		}
-		const esiTimeoutMs = options.esiTimeout ?? 6000;
-		const esiCombined = combineWithTimeout(options.signal, esiTimeoutMs);
+	if (options.signal?.aborted) {
+		throw options.signal.reason;
+	}
 
-		try {
-			return await fetchEsiRoute(origin, destination, {
-				...options,
-				signal: esiCombined.signal,
-				fetch: fetchFn,
-			});
-		} finally {
-			esiCombined.cleanup();
-		}
+	const esiTimeoutMs = options.esiTimeout ?? 6000;
+	const esiCombined = combineWithTimeout(options.signal, esiTimeoutMs);
+	try {
+		return await fetchEsiRoute(origin, destination, {
+			...options,
+			signal: esiCombined.signal,
+			fetch: fetchFn,
+		});
 	} catch (esiErr) {
-		if (esiErr.name === "AbortError" && options.signal?.aborted) {
+		if (isCallerAbort(esiErr, options.signal) || esiErr instanceof RouteNotFoundError) {
 			throw esiErr;
 		}
-		if (esiErr instanceof RouteNotFoundError) {
-			throw esiErr;
-		}
-		throw new RouteUnavailableError("Route lookup unavailable — manual entry enabled", esiErr);
+		throw new RouteUnavailableError(undefined, esiErr);
+	} finally {
+		esiCombined.cleanup();
 	}
 }
 
@@ -742,7 +738,7 @@ async function handleEveRouteResponseError(response, runEsiFallback) {
 			errMsg.includes("unknown system") ||
 			errMsg.includes("no route"))
 	) {
-		throw new RouteNotFoundError("No route found avoiding specified systems");
+		throw new RouteNotFoundError();
 	}
 
 	return runEsiFallback(new Error(`HTTP ${response.status}: ${JSON.stringify(errBody)}`));
@@ -838,28 +834,25 @@ export async function fetchEveRoute(origin, destination, options = {}) {
 			lastErr,
 		);
 
-	if (primaryEngine === "esi") {
-		try {
-			return await fetchEsiRoute(trimmedOrigin, trimmedDestination, {
-				...options,
-				signal,
-				fetch: fetchFn,
-			});
-		} catch (esiErr) {
-			if (esiErr.name === "AbortError" && options.signal?.aborted) {
-				throw esiErr;
-			}
-			if (esiErr instanceof RouteNotFoundError) {
-				throw esiErr;
-			}
-			if (options.fallbackToEveRoute === false) {
-				throw new RouteUnavailableError("Route lookup unavailable — manual entry enabled", esiErr);
-			}
-			// Fall through to EVE TT secondary resolution below
-		}
-	}
-
 	try {
+		if (primaryEngine === "esi") {
+			try {
+				return await fetchEsiRoute(trimmedOrigin, trimmedDestination, {
+					...options,
+					signal,
+					fetch: fetchFn,
+				});
+			} catch (esiErr) {
+				if (isCallerAbort(esiErr, options.signal) || esiErr instanceof RouteNotFoundError) {
+					throw esiErr;
+				}
+				if (options.fallbackToEveRoute === false) {
+					throw new RouteUnavailableError(undefined, esiErr);
+				}
+				// Fall through to EVE TT secondary resolution below
+			}
+		}
+
 		let response;
 		try {
 			response = await fetchWithCorsFallback(url, {
@@ -870,7 +863,7 @@ export async function fetchEveRoute(origin, destination, options = {}) {
 				proxyTimeoutMs: options.proxyTimeoutMs,
 			});
 		} catch (fetchErr) {
-			if (fetchErr.name === "AbortError" && options.signal?.aborted) {
+			if (isCallerAbort(fetchErr, options.signal)) {
 				throw fetchErr;
 			}
 			return await runEsiFallback(fetchErr);
@@ -884,7 +877,7 @@ export async function fetchEveRoute(origin, destination, options = {}) {
 		try {
 			data = await response.json();
 		} catch (jsonErr) {
-			if (jsonErr.name === "AbortError" && options.signal?.aborted) {
+			if (isCallerAbort(jsonErr, options.signal)) {
 				throw jsonErr;
 			}
 			return await runEsiFallback(jsonErr);
@@ -893,7 +886,7 @@ export async function fetchEveRoute(origin, destination, options = {}) {
 
 		if (!Array.isArray(directSystems) || directSystems.length === 0) {
 			if (data && typeof data === "object" && "routes" in data) {
-				throw new RouteNotFoundError("No route found avoiding specified systems");
+				throw new RouteNotFoundError();
 			}
 			return await runEsiFallback(new Error("Malformed route payload from EVE TT"));
 		}

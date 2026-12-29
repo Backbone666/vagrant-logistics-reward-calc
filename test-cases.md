@@ -61,7 +61,7 @@ Authoritative documentation of core test scenarios implemented in the automated 
 
 All scenarios above are automated in Node.js test files:
 - `test/calculator.test.js`: Comprehensive pricing math, bracket verification, edge-case coverage.
-- `test/route-service.test.js`: Route serialization, multi-tier CORS gateway failover, CCP ESI direct routing, jump classification.
+- `test/route-service.test.js`: Route serialisation, multi-tier CORS gateway failover, CCP ESI direct routing, jump classification.
 - `test/system-autocomplete.test.js`: Combobox accessibility, dropdown dismissals, in-memory prefix search.
 
 ### Execution Command

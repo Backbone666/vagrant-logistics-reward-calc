@@ -1544,3 +1544,47 @@ test("fetchEveRoute: cleans up earlier signal listeners when a later signal is a
 		AbortSignal.timeout = originalTimeout;
 	}
 });
+
+test("fetchEveRoute: cleans up signal listeners in fallback mode when primaryEngine='esi' succeeds", async () => {
+	const originalAny = AbortSignal.any;
+	try {
+		AbortSignal.any = undefined;
+		const controller = new AbortController();
+		let added = 0;
+		let removed = 0;
+		const origAdd = controller.signal.addEventListener;
+		const origRemove = controller.signal.removeEventListener;
+		controller.signal.addEventListener = function (...args) {
+			added++;
+			return origAdd.apply(this, args);
+		};
+		controller.signal.removeEventListener = function (...args) {
+			removed++;
+			return origRemove.apply(this, args);
+		};
+
+		const highSecSet = new Set([30000142, 30002187]);
+		const mockFetch = async () => ({
+			ok: true,
+			status: 200,
+			json: async () => [30000142, 30002187],
+		});
+
+		const result = await fetchEveRoute("Jita", "Amarr", {
+			primaryEngine: "esi",
+			signal: controller.signal,
+			fetch: mockFetch,
+			highSecSet,
+		});
+
+		assert.equal(result.totalJumps, 1);
+		assert(added > 0, "Expected abort listener to be added to controller.signal");
+		assert.equal(
+			removed,
+			added,
+			"Expected abort listener to be removed when primaryEngine='esi' resolves",
+		);
+	} finally {
+		AbortSignal.any = originalAny;
+	}
+});
