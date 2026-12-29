@@ -115,6 +115,7 @@ By corporate directive, all automated routing calculations enforce avoidance of 
 ### Thera Wormhole Routing (Blockade Runners)
 - **Blockade Runners ($\le 12,500\text{ m}^3$)**: May utilise active Thera wormhole shortcuts when fewer total jumps exist than stargate direct paths.
 - **Bulk & Heavy Transport ($> 12,500\text{ m}^3$)**: Deep Space Transports, Freighters, and Jump Freighters strictly adhere to permanent stargates (`routes.direct`) due to mass limits, wormhole collapse hazards, and cyno mechanics.
+- **Contract Duration (SLA)**: Via Thera shortcut contracts require **1 Day** to Accept and **1 Day** to Complete due to the volatility of connecting wormholes.
 
 ---
 
@@ -139,4 +140,5 @@ By corporate directive, all automated routing calculations enforce avoidance of 
 
 - **Time to Accept**: **7 Days** (allows haulers to monitor intelligence channels, avoid gate camps, and wait out hostile fleet spikes safely).
 - **Time to Complete**: **3 Days** for Low-Sec stargate runs; **7 Days** for deep Null-Sec or multi-cyno routes.
+- **Thera Wormhole Shortcuts**: **1 Day** to Accept and **1 Day** to Complete — reduced SLA due to the volatility and limited lifetime of connecting wormholes.
 - **Structure & Docking Terms**: Deliveries to player-owned Upwell structures require verified corporate Access Control List (ACL) docking permissions. Revoked access or unanchoring structures relieve contractor liability.
