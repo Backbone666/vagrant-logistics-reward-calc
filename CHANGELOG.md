@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.8.5](https://github.com/Backbone666/vagrant-logistics-reward-calc/compare/v1.8.4...v1.8.5) (2027-01-01)
+
+
+### Performance Improvements
+
+* **seo:** fix FAQ accuracy, link JSON-LD entities, and harden robots.txt ([2fa506b](https://github.com/Backbone666/vagrant-logistics-reward-calc/commit/2fa506ba15a2018529b04a3cf5ed0e6eaf058f4d))
+
 ## [1.8.4](https://github.com/Backbone666/vagrant-logistics-reward-calc/compare/v1.8.3...v1.8.4) (2026-09-28)
 
 
